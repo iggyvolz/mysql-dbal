@@ -13,16 +13,6 @@ use function is_int;
 
 class MysqlStatement implements Statement
 {
-    private const PARAM_TYPES = [
-        ParameterType::NULL         => true,
-        ParameterType::INTEGER      => true,
-        ParameterType::STRING       => true,
-        ParameterType::ASCII        => true,
-        ParameterType::BINARY       => true,
-        ParameterType::LARGE_OBJECT => true,
-        ParameterType::BOOLEAN      => true,
-    ];
-
     private SqlStatement $statement;
 
     private Closure $resultListener;
@@ -39,31 +29,11 @@ class MysqlStatement implements Statement
             : $resultListener(...);
     }
 
-    public function bindValue($param, $value, $type = ParameterType::STRING): bool
+    public function bindValue($param, $value, ParameterType $type = ParameterType::STRING): void
     {
-        if (!isset(self::PARAM_TYPES[$type])) {
-            throw Exception\UnknownParameterType::new($type);
-        }
-
         $key = is_int($param) ? $param - 1 : $param;
 
         $this->values[$key] = $this->convertValue($value, $type);
-
-        return true;
-    }
-
-    public function bindParam($param, &$variable, $type = ParameterType::STRING, $length = null): bool
-    {
-        if (!isset(self::PARAM_TYPES[$type])) {
-            throw Exception\UnknownParameterType::new($type);
-        }
-
-        $key = \is_int($param) ? $param - 1 : $param;
-
-        $this->values[$key] = &$variable;
-        $this->types[$key] = $type;
-
-        return true;
     }
 
     public function execute($params = null): Result
@@ -91,7 +61,7 @@ class MysqlStatement implements Statement
         }
     }
 
-    private function convertValue($value, int $type): null|bool|int|string
+    private function convertValue($value, ParameterType $type): null|bool|int|string
     {
         // we don't want to convert or cast null values
         if ($value === null) {
@@ -99,11 +69,10 @@ class MysqlStatement implements Statement
             return null;
         }
         return match ($type) {
-            ParameterType::NULL => null,
+            ParameterType::STRING, ParameterType::ASCII, ParameterType::LARGE_OBJECT, ParameterType::BINARY => (string) $value,
             ParameterType::INTEGER => (int) $value,
-            ParameterType::ASCII, ParameterType::LARGE_OBJECT, ParameterType::BINARY, ParameterType::STRING => (string) $value,
             ParameterType::BOOLEAN => (bool) $value,
-            default => throw Exception\UnknownParameterType::new($type),
+            ParameterType::NULL => null,
         };
     }
 }
